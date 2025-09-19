@@ -1,0 +1,53 @@
+services:
+  db:
+    image: postgres:16
+    container_name: taffakur_project-db
+    environment:
+      POSTGRES_DB: taffakur
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: 12345
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      retries: 5
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.13.0-arm64
+    container_name: taffakur_project-elasticsearch
+    environment:
+      - discovery.type=single-node
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+      - xpack.security.enabled=false
+    ports:
+      - "9200:9200"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://elasticsearch:9200 || exit 1"]
+      interval: 10s
+      retries: 10
+
+  web:
+    build: .
+    container_name: taffakur_project-web
+    command: python manage.py runserver 0.0.0.0:8000
+    volumes:
+      - .:/app
+    ports:
+      - "8000:8000"
+    environment:
+      DOCKER: "1"
+      DB_NAME: taffakur
+      DB_USER: postgres
+      DB_PASSWORD: 12345
+      DB_HOST: db
+      DB_PORT: 5432
+      ELASTIC_HOST: http://elasticsearch:9200
+    depends_on:
+      - db
+      - elasticsearch
+
+volumes:
+  postgres_data:
